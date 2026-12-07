@@ -393,6 +393,15 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 		return okEnvelope(managementRegistration())
 	case pluginabi.MethodManagementHandle:
 		return handleManagement(request)
+	case methodQuotaIdentifier:
+		return okEnvelope(identifierResponse{Identifier: providerName})
+	case methodQuotaDescribe:
+		return okEnvelope(quotaDescription{
+			SupportedProviders: []string{providerName},
+			DisplayName:        pluginPanelBrand,
+		})
+	case methodQuotaFetch:
+		return handleQuotaFetch(request)
 	case pluginabi.MethodUsageHandle:
 		return handleUsage(request)
 	default:
@@ -441,6 +450,7 @@ type registrationCapability struct {
 	ExecutorOutputFormats []string                     `json:"executor_output_formats,omitempty"`
 	Scheduler             bool                         `json:"scheduler"`
 	ManagementAPI         bool                         `json:"management_api"`
+	QuotaProvider         bool                         `json:"quota_provider"`
 	UsagePlugin           bool                         `json:"usage_plugin"`
 }
 
@@ -485,6 +495,7 @@ func wbRegistration() registration {
 			ExecutorInputFormats:  []string{"chat-completions"},
 			ExecutorOutputFormats: []string{"chat-completions"},
 			ManagementAPI:         true,
+			QuotaProvider:         true,
 			Scheduler:             false,
 			UsagePlugin:           true,
 		},
