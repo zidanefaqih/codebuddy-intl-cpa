@@ -231,6 +231,14 @@ either.
   checking rows and pressing **Refresh data** refreshes those rows.
 - Missing data renders as `—`. The panel never claims a state it has not read.
 
+#### Native Quota Management
+
+With CLIProxyAPI **v8.1.15** and CPAMC **v1.29.5**, open **Quota Management → Plugins**
+and refresh a CodeBuddy account card. It shows remaining, used, and total credits
+plus per-package balances and cycle end times. Install the updated WorkBuddy
+plugin using the build instructions below and restart CLIProxyAPI. The official
+Management Center discovers the quota provider through the host.
+
 ### 8. OAuth login region (Global / CN)
 
 The OAuth button issues its login state on the realm picked in the toolbar's **Login region**
