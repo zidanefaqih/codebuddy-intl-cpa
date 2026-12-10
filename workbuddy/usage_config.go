@@ -218,11 +218,10 @@ func configure(raw []byte) {
 				}
 				if strings.HasPrefix(line, "chat_queue_enabled:") {
 					v := strings.TrimSpace(strings.TrimPrefix(line, "chat_queue_enabled:"))
-					switch strings.Trim(v, `"'`) {
-					case "true":
-						nextChatQueueEnabled = boolPtr(true)
-					case "false":
-						nextChatQueueEnabled = boolPtr(false)
+					v = strings.Trim(v, `"'`)
+					if v == "true" || v == "false" {
+						enabled := v == "true"
+						nextChatQueueEnabled = &enabled
 					}
 				}
 				if strings.HasPrefix(line, "oauth_region:") {
