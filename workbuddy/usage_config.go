@@ -166,6 +166,7 @@ func configure(raw []byte) {
 	nextSelfURL := ""
 	nextLiveReload := true
 	nextOAuthRegion := ""
+	var nextChatQueueEnabled *bool
 
 	cfgURL, cfgKey := "", ""
 	if len(raw) > 0 {
@@ -214,6 +215,14 @@ func configure(raw []byte) {
 					v := strings.TrimSpace(strings.TrimPrefix(line, "daily_bonus:"))
 					v = strings.Trim(v, "\"'")
 					nextDailyBonusAuto = v == "true" || v == "1" || v == "yes" || v == "on"
+				}
+				if strings.HasPrefix(line, "chat_queue_enabled:") {
+					v := strings.TrimSpace(strings.TrimPrefix(line, "chat_queue_enabled:"))
+					v = strings.Trim(v, `"'`)
+					if v == "true" || v == "false" {
+						enabled := v == "true"
+						nextChatQueueEnabled = &enabled
+					}
 				}
 				if strings.HasPrefix(line, "oauth_region:") {
 					v := strings.TrimSpace(strings.TrimPrefix(line, "oauth_region:"))
@@ -266,6 +275,7 @@ func configure(raw []byte) {
 
 	// Cache tracing: explicit panel choice (workbuddy-state.json) > env default.
 	applyCacheTracePreference()
+	applyChatQueuePreference(nextChatQueueEnabled)
 
 	// oauth_region: config_yaml > env WB_OAUTH_REGION > default (intl). The
 	// region decides which realm issues the login URL; see

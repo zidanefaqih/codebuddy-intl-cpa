@@ -473,6 +473,10 @@ button .spin{border-color:var(--on-acc);border-top-color:transparent}
     <label class="toggle" title="仅限国内账号，每日 09:00 / 21:00 自动签到" data-i18n-title="仅限国内账号，每日 09:00 / 21:00 自动签到"><input type="checkbox" id="autoToggle" onchange="toggleAuto(this.checked)"> <span data-i18n="自动签到（国内）">自动签到（国内）</span></label>
     <label class="toggle" title="国际账号每日运行 4 次（08:00/12:00/16:00/20:00），点亮活跃日后次日可获得 30 积分奖励包" data-i18n-title="国际账号每日运行 4 次（08:00/12:00/16:00/20:00），点亮活跃日后次日可获得 30 积分奖励包"><input type="checkbox" id="bonusToggle" onchange="toggleBonus(this.checked)"> <span data-i18n="每日奖励（国际）">每日奖励（国际）</span></label>
     <label class="language-control" title="OAuth 登录由哪个区域签发：国际 = codebuddy.ai（国际账号，登录页停留在 .ai）；国内 = copilot.tencent.com（会跳转到 .cn）" data-i18n-title="OAuth 登录由哪个区域签发：国际 = codebuddy.ai（国际账号，登录页停留在 .ai）；国内 = copilot.tencent.com（会跳转到 .cn）"><span data-i18n="登录区域">登录区域</span><select id="regionSel" onchange="setRegion(this.value)"><option value="intl" data-i18n="国际（codebuddy.ai）">国际（codebuddy.ai）</option><option value="cn" data-i18n="国内（copilot.tencent.com）">国内（copilot.tencent.com）</option></select></label>
+    <label class="toggle" title="账号槽位全满时短暂排队。关闭后，正在排队的请求会退出。" data-i18n-title="账号槽位全满时短暂排队。关闭后，正在排队的请求会退出。">
+      <input type="checkbox" id="chatQueueToggle" onchange="toggleChatQueue(this.checked)" disabled>
+      <span data-i18n="请求排队">请求排队</span><span id="chatQueueManaged" data-i18n="（由配置管理）" hidden>（由配置管理）</span>
+    </label>
     <span class="toggle" id="svtime"></span>
     <span style="flex:1"></span>
     <button type="button" class="sec newbtn" id="btnGlobal" onclick="mmOpen('global')"><span data-i18n="⚙ 国际模型">⚙ 国际模型</span><span class="pill">NEW</span></button>
@@ -995,6 +999,9 @@ const PANEL_EN = {
   "总 Token": "Total tokens",
   "消耗积分": "Credit",
   "正在加载用量…": "Loading usage…",
+  "请求排队": "Chat queue",
+  "（由配置管理）": " (managed by config)",
+  "账号槽位全满时短暂排队。关闭后，正在排队的请求会退出。": "Wait briefly when all account slots are full. Disabling the queue drops pending requests.",
   "哈希追踪": "Hash tracing ",
   "记录请求内容哈希（仅诊断用：日志更大、用量查询更慢）；开启立即生效并持久化，仅影响新请求。": "Record content-free request hashes (diagnostics only: larger log, slower usage queries); persists, applies to new requests.",
   "导入账号凭据 JSON": "Import Credential JSON",
@@ -2092,6 +2099,40 @@ async function api(path, opts={}){
   authFailCount=0;
   return r.json();
 }
+function renderChatQueueStatus(status){
+  const toggle=document.getElementById("chatQueueToggle");
+  if(typeof status.enabled!=="boolean")throw new Error(status.error||tr("设置失败"));
+  toggle.checked=status.enabled;
+  toggle.disabled=!!status.config_managed;
+  document.getElementById("chatQueueManaged").hidden=!status.config_managed;
+}
+async function loadChatQueueStatus(){
+  const toggle=document.getElementById("chatQueueToggle");
+  if(!toggle||toggle.dataset.saving)return;
+  toggle.disabled=true;
+  try{
+    renderChatQueueStatus(await api("/chat-queue/config"));
+  }catch(e){
+    // Leave the control disabled until an authenticated status read succeeds.
+  }
+}
+async function toggleChatQueue(on){
+  const toggle=document.getElementById("chatQueueToggle");
+  toggle.disabled=true;
+  toggle.dataset.saving="1";
+  try{
+    const status=await api("/chat-queue/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({enabled:on})});
+    renderChatQueueStatus(status);
+    toast(tr("请求排队")+(status.enabled?tr("已开启 ✅"):tr("已关闭 ⏸")),"ok");
+  }catch(e){
+    toggle.checked=!on;
+    toast(tr("设置失败"),"err",e.message);
+    delete toggle.dataset.saving;
+    loadChatQueueStatus();
+  }finally{
+    delete toggle.dataset.saving;
+  }
+}
 async function load(force, btn){
   const g=document.getElementById("grid");
   if(!getKey()){
@@ -2121,6 +2162,7 @@ async function load(force, btn){
       if(force) toast(tr("刷新失败"), "err", d.error);
       return;
     }
+    loadChatQueueStatus();
     const accounts=d.accounts||[];
     lastAccounts=accounts;
     updateFilterCounts(accounts);

@@ -58,8 +58,9 @@ func TestLoadStateCopiesEveryField(t *testing.T) {
 				"auth-one": {Day: "2026-10-14", Score: 2, Lit: true, Status: "already-lit", Detail: "ok"},
 			},
 		},
-		TrialClaimed: map[string]bool{"auth-two": true},
-		CacheTrace:   boolPtr(true),
+		TrialClaimed:     map[string]bool{"auth-two": true},
+		CacheTrace:       boolPtr(true),
+		ChatQueueEnabled: boolPtr(false),
 	}
 
 	raw, err := json.MarshalIndent(&want, "", "  ")

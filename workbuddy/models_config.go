@@ -694,6 +694,8 @@ type wbStateFile struct {
 	// Unlike the scheduler toggles this one persists: it starts a debugging
 	// session the user expects to still be on after a restart.
 	CacheTrace *bool `json:"cache_trace,omitempty"`
+	// ChatQueueEnabled is the persisted panel choice when CPA YAML leaves the setting unset.
+	ChatQueueEnabled *bool `json:"chat_queue_enabled,omitempty"`
 	// Warnings records accounts the upstream has put under risk control (code
 	// 11140) so the panel can keep showing a badge instead of "Active" after a
 	// restart. Keyed by every identity the account is reachable by (auth_index,
@@ -851,11 +853,12 @@ func loadState() (wbStateFile, error) {
 		// hides it from all readers: DailyReport and TrialClaimed were both
 		// dropped, so their persistence looked broken while the data was on
 		// disk the whole time. TestLoadStateCopiesEveryField enforces this.
-		DailyReport:  cloneDailyReport(state.DailyReport),
-		TrialClaimed: cloneBoolMap(state.TrialClaimed),
-		CacheTrace:   cloneBoolPtr(state.CacheTrace),
-		Warnings:     cloneAccountWarnings(state.Warnings),
-		Tiers:        cloneAccountTiers(state.Tiers),
+		DailyReport:      cloneDailyReport(state.DailyReport),
+		TrialClaimed:     cloneBoolMap(state.TrialClaimed),
+		CacheTrace:       cloneBoolPtr(state.CacheTrace),
+		ChatQueueEnabled: cloneBoolPtr(state.ChatQueueEnabled),
+		Warnings:         cloneAccountWarnings(state.Warnings),
+		Tiers:            cloneAccountTiers(state.Tiers),
 	}
 	for k, v := range state.Realm {
 		out.Realm[k] = cloneSettings(v)
