@@ -1,7 +1,4 @@
-// attempt_admission.go bounds chat concurrency per account without a local
-// waiting queue. A busy candidate is skipped so another enabled account in
-// the same realm can answer immediately. The host may still enforce its own
-// request scheduling before the plugin executor is called.
+// attempt_admission.go enforces the per-account chat concurrency limit.
 package main
 
 import (
@@ -127,6 +124,7 @@ func admitCandidateAttempt(ctx context.Context, c *failoverCandidate) (func(), e
 		return nil, nil
 	}
 	key := accountGateKey(c)
+	realm := accountRegion(c.Auth)
 	chatGateMu.Lock()
 	gate := chatGates[key]
 	if gate == nil {
@@ -147,6 +145,7 @@ func admitCandidateAttempt(ctx context.Context, c *failoverCandidate) (func(), e
 			if gate.inFlight == 0 && chatGates[key] == gate {
 				delete(chatGates, key)
 			}
+			notifyChatWaiterLocked(realm)
 			chatGateMu.Unlock()
 		})
 	}

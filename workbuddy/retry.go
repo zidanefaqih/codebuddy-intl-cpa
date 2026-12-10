@@ -527,26 +527,16 @@ func runFailover(cands []*failoverCandidate, attemptFn failoverAttemptFn, contex
 
 func runFailoverForSession(cands []*failoverCandidate, sessionKey string, attemptFn failoverAttemptFn, contexts ...context.Context) failoverResult {
 	res := failoverResult{Outcome: outcomeStop}
-	busy := false
 	finishErrorRetries := 0
-	tierBlocked, tierBlockedModel := false, ""
-	for _, cand := range chatSessions.preferred(sessionKey, cands) {
-		// A pro-only model on an account already known to be free: skip it
-		// without a round-trip and remember why, so the final error can say so.
-		if blocked, model := candidateProOnlyBlocked(cand); blocked {
-			tierBlocked, tierBlockedModel = true, model
-			continue
-		}
-		release, admissionErr := admitCandidateAttempt(attemptContext(contexts), cand)
-		if errors.Is(admissionErr, errAccountBusy) {
-			busy = true
-			continue // try a free same-realm account, without local waiting
-		}
+	admission := chatAdmission{candidates: chatSessions.preferred(sessionKey, cands)}
+	ctx := attemptContext(contexts)
+	for {
+		cand, release, admissionErr := admission.acquire(ctx)
 		if admissionErr != nil {
 			return admissionFailureResult(res, admissionErr)
 		}
 		if release == nil {
-			continue
+			break
 		}
 		res.Tried = append(res.Tried, cand.AuthID)
 		outcome, status, body, err := func() (outcome attemptOutcome, status int, body string, err error) {
@@ -593,13 +583,13 @@ func runFailoverForSession(cands []*failoverCandidate, sessionKey string, attemp
 				Status: status, Body: body, Err: err}
 		}
 	}
-	if res.Err == nil && tierBlocked {
-		msg := proTierBlockedMessage(tierBlockedModel)
+	if res.Err == nil && admission.tierBlocked {
+		msg := proTierBlockedMessage(admission.tierModel)
 		return failoverResult{Outcome: outcomeModelNotAllowed, Tried: res.Tried,
 			Status: http.StatusBadRequest, Body: msg,
 			Err: &upstreamStatusError{status: http.StatusBadRequest, body: msg}}
 	}
-	return unavailableFailoverResult(res, busy)
+	return unavailableFailoverResult(res, admission.busy)
 }
 
 // classifyNonStream classifies a folded (non-stream) attempt result.
@@ -626,24 +616,16 @@ func runStreamFailover(cands []*failoverCandidate, attempt func(cand *failoverCa
 
 func runStreamFailoverForSession(cands []*failoverCandidate, sessionKey string, attempt func(cand *failoverCandidate) (emitted bool, status int, err error), contexts ...context.Context) failoverResult {
 	res := failoverResult{Outcome: outcomeStop}
-	busy := false
 	finishErrorRetries := 0
-	tierBlocked, tierBlockedModel := false, ""
-	for _, cand := range chatSessions.preferred(sessionKey, cands) {
-		if blocked, model := candidateProOnlyBlocked(cand); blocked {
-			tierBlocked, tierBlockedModel = true, model
-			continue
-		}
-		release, admissionErr := admitCandidateAttempt(attemptContext(contexts), cand)
-		if errors.Is(admissionErr, errAccountBusy) {
-			busy = true
-			continue
-		}
+	admission := chatAdmission{candidates: chatSessions.preferred(sessionKey, cands)}
+	ctx := attemptContext(contexts)
+	for {
+		cand, release, admissionErr := admission.acquire(ctx)
 		if admissionErr != nil {
 			return admissionFailureResult(res, admissionErr)
 		}
 		if release == nil {
-			continue
+			break
 		}
 		res.Tried = append(res.Tried, cand.AuthID)
 		emitted, status, err := func() (emitted bool, status int, err error) {
@@ -692,13 +674,13 @@ func runStreamFailoverForSession(cands []*failoverCandidate, sessionKey string, 
 		return failoverResult{Outcome: outcomeStop, AuthID: cand.AuthID, Tried: res.Tried,
 			Status: status, Body: err.Error(), Err: err}
 	}
-	if res.Err == nil && tierBlocked {
-		msg := proTierBlockedMessage(tierBlockedModel)
+	if res.Err == nil && admission.tierBlocked {
+		msg := proTierBlockedMessage(admission.tierModel)
 		return failoverResult{Outcome: outcomeModelNotAllowed, Tried: res.Tried,
 			Status: http.StatusBadRequest, Body: msg,
 			Err: &upstreamStatusError{status: http.StatusBadRequest, body: msg}}
 	}
-	return unavailableFailoverResult(res, busy)
+	return unavailableFailoverResult(res, admission.busy)
 }
 
 func admissionFailureResult(res failoverResult, err error) failoverResult {
