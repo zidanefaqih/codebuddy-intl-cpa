@@ -126,8 +126,17 @@ rechecked after each slot is reserved, so a concurrent request cannot
 keep sending to an account that was just rejected with 429. The panel shows the live
 `current/limit` badge (e.g. `0/2`) from the admission gate itself.
 
-**Optional wait queue.** Set `WB_CHAT_QUEUE_WAIT=5s` in the CPA process environment to
-wait for local capacity before the first upstream attempt. The queue holds up to 16 waiting
+**Optional wait queue.** The queue is off by default. Use **Chat queue** in the WorkBuddy
+accounts panel to turn it on or off. The change takes effect immediately and persists
+across restarts. For operator-managed deployments, set
+`plugins.configs.workbuddy.chat_queue_enabled: true` (or `false`) in CPA configuration.
+An explicit YAML value takes precedence and makes the panel switch read-only. Otherwise
+the saved panel choice takes precedence over `WB_CHAT_QUEUE_WAIT`. The environment value
+sets the wait duration and opts in when neither YAML nor the panel specifies a choice.
+When enabled without a valid environment duration, the wait is five seconds.
+Disabling the queue ends pending waits with a local 429.
+
+The queue holds up to 16 waiting
 requests per realm, in arrival order among queued requests. New requests with an immediately
 usable slot can still proceed. A full queue or expired wait reports local overload (429).
 A request leaves the queue if none of its candidates remains eligible. Existing quota
@@ -360,7 +369,7 @@ Platform layout also works: `plugins/linux/amd64/workbuddy.so`.
 | Variable | Effect |
 | --- | --- |
 | `WORKBUDDY_DATA_DIR` | Where `workbuddy-state.json`, `session-affinity.json` and the usage logs live. Defaults to `.codebuddy_data` under the auth dir. |
-| `WB_CHAT_QUEUE_WAIT` | Maximum wait for local chat capacity, as a Go duration such as `5s`. Defaults to disabled. Valid values are greater than zero and at most `30s`. |
+| `WB_CHAT_QUEUE_WAIT` | Maximum wait for local chat capacity, as a Go duration such as `5s`. A valid duration (greater than zero, at most `30s`) enables waiting unless overridden by CPA YAML or the saved panel switch. |
 | `WB_CACHE_TRACE` | `1`/`true`/`yes`/`on` records content-free request fingerprints for prompt-cache investigations. **Off by default** — the Usage card's **Hash tracing** toggle overrides this and persists across restarts. See [cache tracing](workbuddy/docs/cache-tracing.md). |
 | `WB_MANAGEMENT_KEY` | Fallback management key when the config does not set one. |
 | `WB_SELF_URL` | Base URL the plugin uses to trigger a host model-registry reload after Save. |

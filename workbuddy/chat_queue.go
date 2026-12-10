@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -73,21 +71,21 @@ func (a *chatAdmission) acquire(ctx context.Context) (*failoverCandidate, func()
 	if !first || err != nil || release != nil || !a.queueable {
 		return cand, release, err
 	}
-	wait, err := time.ParseDuration(strings.TrimSpace(os.Getenv("WB_CHAT_QUEUE_WAIT")))
-	if err != nil || wait <= 0 || wait > maxChatQueueWait {
-		return nil, nil, nil
-	}
 	// Both failover pool builders supply candidates from a single realm.
 	realm := accountRegion(a.candidates[0].Auth)
-	return a.wait(ctx, realm, wait)
+	return a.wait(ctx, realm)
 }
 
-func (a *chatAdmission) wait(ctx context.Context, realm string, timeout time.Duration) (*failoverCandidate, func(), error) {
-	waitCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
+func (a *chatAdmission) wait(ctx context.Context, realm string) (*failoverCandidate, func(), error) {
 	ready := make(chan struct{}, 1)
 
 	chatGateMu.Lock()
+	timeout := chatQueueWaitLocked()
+	if timeout == 0 {
+		chatGateMu.Unlock()
+		return nil, nil, nil
+	}
+	stopped := chatQueueStopped
 	if len(chatWaiters[realm]) >= chatQueueCapacity {
 		chatGateMu.Unlock()
 		return nil, nil, &upstreamStatusError{status: http.StatusTooManyRequests, body: "workbuddy chat queue is full; retry later"}
@@ -120,11 +118,23 @@ func (a *chatAdmission) wait(ctx context.Context, realm string, timeout time.Dur
 		}
 	}()
 
+	waitCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
 	for {
 		select {
+		case <-stopped:
+			return nil, nil, chatQueueDisabledError()
 		case <-ready:
 			a.next, a.busy, a.queueable = 0, false, false
 			cand, release, err := a.tryNext(waitCtx, true)
+			select {
+			case <-stopped:
+				if release != nil {
+					release()
+				}
+				return nil, nil, chatQueueDisabledError()
+			default:
+			}
 			if waitCtx.Err() == nil {
 				if release != nil || err != nil || !a.queueable {
 					return cand, release, err
@@ -141,4 +151,8 @@ func (a *chatAdmission) wait(ctx context.Context, realm string, timeout time.Dur
 		}
 		return nil, nil, &upstreamStatusError{status: http.StatusTooManyRequests, body: "workbuddy chat queue wait timed out; retry later"}
 	}
+}
+
+func chatQueueDisabledError() error {
+	return &upstreamStatusError{status: http.StatusTooManyRequests, body: "workbuddy chat queue was disabled; retry later"}
 }
