@@ -134,7 +134,7 @@ func processAutoCheckinAccount(f pluginapi.HostAuthFileEntry, doCheckin bool) {
 		func() {
 			defer unlock()
 			sa, err := hostAuthGet(f.AuthIndex)
-			if err != nil {
+			if err != nil || sa.manualDisabled {
 				return
 			}
 			loaded = true
@@ -278,6 +278,8 @@ func handleManualCheckin(req pluginapi.ManagementRequest) map[string]any {
 		}
 		reason, _ := out["reason"].(string)
 		switch reason {
+		case "disabled":
+			continue
 		case "already":
 			alreadyN++
 			continue
@@ -327,7 +329,16 @@ func checkinOneAccount(f pluginapi.HostAuthFileEntry) map[string]any {
 		out["error"] = err.Error()
 		return out
 	}
+	return checkinLocked(f, sa, out)
+}
+
+// checkinLocked reuses the caller's account lock and credential snapshot.
+func checkinLocked(f pluginapi.HostAuthFileEntry, sa *storedAuth, out map[string]any) map[string]any {
 	out["nickname"] = sa.Account.Nickname
+	if sa.manualDisabled {
+		out["skipped"], out["reason"], out["message"] = true, "disabled", "account manually disabled"
+		return out
+	}
 
 	if isGlobalDomain(sa.Auth.Domain) {
 		out["success"] = false

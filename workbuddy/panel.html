@@ -386,6 +386,45 @@ button .spin{border-color:var(--on-acc);border-top-color:transparent}
 .uwidget .vrow a{color:var(--acc);text-decoration:none}
 .checkline{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--mut);margin-top:10px}
 .checkline a{color:var(--acc);text-decoration:none}
+.growth{margin-bottom:16px;padding:0 14px;font-size:13px}
+.growth>summary{cursor:pointer;padding:12px 0;font-weight:600}
+.growth>summary::marker{color:var(--mut)}
+.growth #growthCount{font-weight:400;margin-left:8px}
+.growth .bar{margin:0 0 12px}.growth .language-control{min-width:0;max-width:100%}
+.growth select{min-width:0;max-width:330px}.growth .toggle{margin-right:auto}
+.growth-body{padding-bottom:14px;overflow-wrap:anywhere}
+.growth-body .tbl-wrap{max-height:42vh}
+.growth-body td.growth-name{white-space:normal;min-width:160px}
+.growth-name small{display:block;color:var(--mut);margin-top:3px;font-size:11.5px}
+.growth-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin:12px 0;border-block:1px solid var(--border);padding:12px 0}
+.growth-metrics dt{color:var(--mut);font-size:12px}.growth-metrics dd{margin:4px 0 0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.growth-note,.growth-error{margin:8px 0;line-height:1.6;font-size:12px;color:var(--mut)}
+.growth-error{color:var(--err)}.growth-ok{color:var(--ok)}
+.growth-receipt{padding:7px 10px;margin-bottom:10px;background:var(--surface);border-left:3px solid var(--acc);max-height:160px;overflow:auto;line-height:1.7}
+.manage-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;white-space:normal;margin-top:8px}
+.detail-inner .account-tools{margin-bottom:14px}
+.account-tools[inert]{opacity:.55;cursor:progress}
+.manage-row .mini-btn{padding:5px 10px;border-radius:15px;font-size:12px}
+.manage-row .danger{color:var(--err);background:var(--err-soft);border-color:var(--err-border)}
+.manage-row .login,.profile-group button[aria-pressed=true]{color:#fff;background:var(--acc);border-color:var(--acc)}
+.profile-group{border-radius:16px;padding:2px;display:inline-flex;background:var(--surface);border:1px solid var(--border)}
+.profile-group .mini-btn{background:transparent;border:0;font-weight:600;padding:4px 9px}
+.manage-row .profile-label{font-size:12px;color:var(--mut)}
+.account-dialog{background:var(--card);color:var(--fg);width:min(420px,90vw);padding:20px;border:1px solid var(--border);border-radius:14px}
+.account-dialog::backdrop{background:rgba(0,0,0,.32)}
+.account-dialog p{font-size:13px;margin:12px 0;line-height:1.6;overflow-wrap:anywhere}
+.account-dialog .bar{margin-bottom:0;justify-content:flex-end}.account-dialog a{color:var(--acc);margin-right:auto}
+.growth .mini-btn{font-size:12px}.growth [hidden]{display:none}
+@media(max-width:580px){.growth .language-control,.growth .toggle{flex-basis:100%}.growth select{flex:1}.growth .bar button{flex:auto;padding:8px}.growth-metrics{grid-template-columns:1fr 1fr}}
+@media(max-width:580px){
+  .growth-body .growth-tasks{display:block;min-width:0;width:100%}
+  .growth-tasks thead{position:absolute;clip-path:inset(50%)}
+  .growth-tasks tbody{display:block}
+  .growth-tasks tbody tr{display:grid;grid-template-columns:1fr auto;align-items:center;padding:8px;border-bottom:1px solid var(--border)}
+  .growth-tasks tbody td{border:none;text-align:left;padding:4px;white-space:normal;overflow-wrap:anywhere}
+  .growth-tasks tbody td:nth-child(odd){text-align:right}
+  .growth-tasks tbody td.growth-name{grid-column:1/-1;text-align:left}
+}
 </style>
 <script>
 /* Early theme sync (before body paint): mirror CPA parent data-theme when
@@ -478,6 +517,23 @@ button .spin{border-color:var(--on-acc);border-top-color:transparent}
     <button type="button" class="sec newbtn" id="btnGlobal" onclick="mmOpen('global')"><span data-i18n="⚙ 国际模型">⚙ 国际模型</span><span class="pill">NEW</span></button>
     <button type="button" class="sec newbtn" id="btnCN" onclick="mmOpen('cn')"><span data-i18n="⚙ 国内模型">⚙ 国内模型</span><span class="pill">NEW</span></button>
   </div>
+  <details class="card growth" id="growth" ontoggle="growthToggle()">
+    <summary><span data-i18n="国内版任务与福利">国内版任务与福利</span><span class="summary-meta" id="growthCount"></span></summary>
+    <div class="growth-body">
+      <div class="bar" id="growthActions">
+        <label class="language-control"><span data-i18n="账号">账号</span><select id="growthAccount" onchange="growthQuery()"></select></label>
+        <button class="sec" onclick="growthQuery(true)" data-i18n="刷新">刷新</button>
+        <button onclick="growthRun('accept')" data-i18n="批量接取">批量接取</button>
+        <label class="toggle"><input id="growthAutoClaim" type="checkbox" onchange="growthSaveAuto(this.checked)"><span data-i18n="接取时自动领取已达标奖励">接取时自动领取已达标奖励</span></label>
+        <button class="sec" onclick="growthRun('claim_all')" data-i18n="领取已达标奖励">领取已达标奖励</button>
+        <button class="sec" onclick="growthRun('checkin')" data-i18n="Buddy 加油站签到">Buddy 加油站签到</button>
+        <button class="sec" onclick="growthRun('travel')" data-i18n="猫猫旅行">猫猫旅行</button>
+        <button class="sec" onclick="growthRun('redeem')" data-i18n="领取连登奖励">领取连登奖励</button>
+      </div>
+      <div id="growthStatus" role="status" aria-live="polite"></div>
+      <div id="growthData"></div>
+    </div>
+  </details>
   <div class="viewbar">
     <div class="search">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -493,6 +549,8 @@ button .spin{border-color:var(--on-acc);border-top-color:transparent}
     <b id="selN">0</b> <span data-i18n="已选择">已选择</span>
     <button type="button" class="mini-btn" onclick="refreshPicked(this)"><span data-i18n="刷新积分">刷新积分</span></button>
     <button type="button" class="mini-btn" onclick="checkinPicked(this)"><span data-i18n="签到">签到</span></button>
+    <button type="button" class="mini-btn" onclick="managePicked('disable')" data-i18n="停用">停用</button>
+    <button type="button" class="mini-btn" onclick="managePicked('enable')" data-i18n="启用">启用</button>
     <button type="button" class="mini-btn" onclick="clearSel()"><span data-i18n="取消选择">取消选择</span></button>
   </div>
   <div class="filter-bar" id="filterBar">
@@ -742,6 +800,13 @@ button .spin{border-color:var(--on-acc);border-top-color:transparent}
   </div>
 </div>
 </div>
+<dialog class="account-dialog" id="accountLogin" aria-labelledby="accountLoginTitle">
+  <h3 id="accountLoginTitle" data-i18n="重新登录">重新登录</h3>
+  <p id="accountLoginName"></p>
+  <p data-i18n="请在登录页完成授权。只会更新当前账号，登录其他账号不会覆盖凭据。">请在登录页完成授权。只会更新当前账号，登录其他账号不会覆盖凭据。</p>
+  <div class="bar"><a id="accountLoginURL" target="_blank" rel="noopener noreferrer" data-i18n="打开登录页">打开登录页</a>
+  <button class="sec" onclick="document.getElementById('accountLogin').close()" data-i18n="取消">取消</button></div>
+</dialog>
 <div class="toasts" id="toasts"></div>
 <script>
 const API = "/v0/management/plugins/workbuddy";
@@ -749,6 +814,91 @@ const API = "/v0/management/plugins/workbuddy";
 // Authored UI messages only: data values and API identifiers are never translated.
 const PANEL_LANGUAGE_KEY = "workbuddy-panel-language";
 const PANEL_EN = {
+  "国内版任务与福利": "CN tasks & benefits",
+  "国内个人账号": "CN personal accounts",
+  "暂无可用的国内个人账号": "No enabled CN personal accounts",
+  "全部国内个人账号": "All CN personal accounts",
+  "批量接取": "Accept tasks",
+  "接取时自动领取已达标奖励": "Also claim completed tasks",
+  "领取已达标奖励": "Claim completed tasks",
+  "Buddy 加油站签到": "Buddy check-in",
+  "猫猫旅行": "Cat travel",
+  "领取连登奖励": "Claim streak rewards",
+  "连登天数": "Login streak (days)",
+  "补签卡": "Make-up cards",
+  "抽奖次数": "Draws left",
+  "能量余额": "Energy balance",
+  "在列福利包积分": "Listed benefit credits",
+  "仅统计当前返回的福利资源包额度，不含已过期或未列出的历史发放。": "Capacity of currently listed benefit packs only. Excludes expired or unlisted grants.",
+  "活动期数": "Season",
+  "连登奖励": "Streak rewards",
+  "补签昨日": "Make up yesterday",
+  "抽奖一次": "Draw once",
+  "开启一个 Buddy 盲盒": "Open one Buddy box",
+  "确认消耗 1 张补签卡补签昨日？": "Spend one card to make up yesterday?",
+  "确认消耗 1 次抽奖机会？": "Use one draw?",
+  "确认消耗成长能量开启 1 个 Buddy 盲盒？": "Spend growth energy to open one Buddy box?",
+  "仅操作已启用的国内个人账号。选择单个账号可查看任务明细并使用补签卡、抽奖或开启盲盒。": "Only enabled CN personal accounts are included. Select one to see tasks, use a card, draw or open a box.",
+  "成长任务": "Growth task",
+  "任务进度": "Progress",
+  "任务奖励": "Reward",
+  "可领奖": "Ready to claim",
+  "领取奖励": "Claim reward",
+  "能量": "Energy",
+  "已接取": "Accepted",
+  "未接取": "Not accepted",
+  "自动任务": "Automatic task",
+  "进行中": "In progress",
+  "已达标": "Completed",
+  "暂无成长任务": "No growth tasks available",
+  "暂无可执行项": "Nothing eligible",
+  "旅行中": "Traveling",
+  "可出发": "Ready to depart",
+  "已抵达": "Arrived",
+  "今日旅行已完成": "Daily trip complete",
+  "旅行已出发": "Departed",
+  "已领取旅行奖励": "Travel reward claimed",
+  "请先完成并领取 first_buddy 任务": "Complete and claim first_buddy first",
+  "当前任务不可领奖": "Task is not claimable",
+  "该账号不可用": "Account not eligible",
+  "无可用补签卡": "No make-up cards available",
+  "昨日无需补签": "Yesterday already counted",
+  "无抽奖机会": "No draws left",
+  "盲盒额度或能量不足": "Insufficient quota or energy",
+  "已补签": "Made up",
+  "已抽奖一次": "Drew once",
+  "已开启盲盒": "Buddy box opened",
+  "尚未解锁": "Locked",
+  "状态未知": "Unknown state",
+  "操作结果": "Results",
+  "正在处理…": "Processing…",
+  "请求未确认，请刷新核对后再操作": "Unconfirmed request. Refresh and verify before retrying.",
+  "停用": "Disable",
+  "启用": "Enable",
+  "重新登录": "Sign in again",
+  "同步昵称": "Sync nickname",
+  "出站身份": "Client profile",
+  "导出": "Export",
+  "删除": "Delete",
+  "手动停用": "Manually disabled",
+  "管理账号": "Manage account",
+  "请在登录页完成授权。只会更新当前账号，登录其他账号不会覆盖凭据。": "Authorize in the sign-in tab. Only the selected account can be updated; a different login will not overwrite it.",
+  "打开登录页": "Open sign-in page",
+  "账号已更新": "Account updated",
+  "账号操作失败": "Account action failed",
+  "测试通过": "Connection verified",
+  "将发送一次短对话，可能消耗积分。继续测试？": "Send one short chat? This may use credits.",
+  "导出文件含登录令牌，请妥善保管。继续下载？": "This download contains login tokens. Keep it private. Export now?",
+  "将从 CPA 删除本地凭据，无法撤销。输入完整文件名确认：": "This permanently deletes the local CPA credential. Type the full filename to confirm:",
+  "已删除本地凭据": "Local credential deleted",
+  "只会操作勾选的账号，是否继续？": "Only selected accounts will change. Continue?",
+  "账号列表已变化，请先刷新": "Account list changed. Refresh first.",
+  "登录链接无效": "Invalid sign-in URL",
+  "授权超时，请重新登录": "Authorization timed out. Sign in again.",
+  "出站身份已更新": "Client profile updated",
+  "权限不足或凭据文件不存在": "Permission denied or credential file missing",
+  "对全部已启用的国内个人账号执行此操作？": "Run this action on all enabled CN personal accounts?",
+  "查看任务": "View tasks",
   "<span class=\"spin\"></span>处理中…": "<span class=\"spin\"></span>Processing…",
   " 剩余 / 共 ": " left / ",
   " 积分": " credits",
@@ -1186,6 +1336,7 @@ function applyPanelLanguage(render){
     if(btn.querySelector(".spin"))btn.innerHTML=tr('<span class="spin"></span>处理中…');
   });
   if(!render)return;
+  growthSync(false);
   const grid=document.getElementById("grid");
   if(lastAccounts.length){
     const pending=new Set(Array.from(grid.querySelectorAll("button[data-action]:disabled")).map(btn=>btn.dataset.authIndex+":"+btn.dataset.action));
@@ -1411,7 +1562,8 @@ function card(a){
   <div class="uid">${esc(a.uid||"")} · ${esc(a.name||"")}</div>
   ${progressHTML(cr)}
   ${a.error?`${tr("<div class=\"row\"><span class=\"k\">错误</span><span class=\"v err\">")}${esc(a.error)}</span></div>`:""}
-  <div class="actions">${reportBtn}${actionHTML}</div>
+  ${a.manual_disabled?`<div class="growth-note">${tr("手动停用")}</div>`:`<div class="actions">${reportBtn}${actionHTML}</div>`}
+  ${accountTools(a)}
   </div>`;
 }
 // -----------------------------------------------------------------------------
@@ -1481,6 +1633,15 @@ function statusOf(a){
   if(a.disabled) return {cls:"disabled", label:tr("已禁用"), rank:3};
   if(a.exhausted) return {cls:"exhausted", label:tr("已耗尽"), rank:2};
   return {cls:"", label:tr("正常"), rank:0};
+}
+function accountTools(a){
+  const profile=a.client_profile||(a.region==="global"?"":"cli");
+  const btn=(act,label,cls="",disabled=false)=>`<button type="button" class="mini-btn ${cls}" data-manage="${act}" ${disabled?"disabled":""}>${tr(label)}</button>`;
+  const choices=["wb","vsc","cli"].map(p=>`<button type="button" class="mini-btn" data-manage="profile" data-profile="${p}" aria-pressed="${profile===p}">${p.toUpperCase()}</button>`).join("");
+  return `<div class="account-tools" data-index="${esc(a.auth_index)}">
+    <div class="manage-row">${btn(a.disabled?"enable":"disable",a.disabled?"启用":"停用")}${btn("test","测试","",a.disabled)}${btn("login","重新登录","login")}${btn("nickname","同步昵称")}</div>
+    <div class="manage-row"><span class="profile-label">${tr("出站身份")}${profile?"":" · IDE"}</span><div class="profile-group" role="group" aria-label="${tr("出站身份")}">${choices}</div>${btn("export","导出")}${btn("delete","删除","danger")}</div>
+  </div>`;
 }
 function concOf(a){ return {cur:a.concurrency_current||0, lim:a.concurrency_limit||0}; }
 function creditMixOf(a){
@@ -1580,16 +1741,17 @@ function rowHTML(a){
       ? `<button type="button" class="mini-btn" disabled="disabled">${tr("已签到")}</button>`
       : `<button type="button" class="mini-btn" data-action="checkin" data-auth-index="${esc(a.auth_index)}">${tr("签到")}</button>`;
   }
-  return `<tr class="acct-row ${picked}${isOpen?" open":""}" data-auth="${esc(a.auth_index)}" data-region="${rg}" onclick="toggleRow(event,'${esc(a.auth_index)}')">
-    <td class="sel"><input type="checkbox" ${acctView.picked.has(a.auth_index)?"checked":""} onchange="pick('${esc(a.auth_index)}',this.checked)"></td>
+  if(a.manual_disabled)actionHTML="";
+  return `<tr class="acct-row ${picked}${isOpen?" open":""}" data-auth="${esc(a.auth_index)}" data-region="${rg}" onclick="toggleRow(event,this.dataset.auth)">
+    <td class="sel"><input type="checkbox" ${acctView.picked.has(a.auth_index)?"checked":""} onchange="pick(this.closest('tr').dataset.auth,this.checked)"></td>
     <td><span class="chev${isOpen?" open":""}">&#9654;</span> <span class="nm-wrap"><div class="nm-main" title="${name}">${name}</div><div class="nm-sub" title="${uid}">${uid}</div></span></td>
     <td><span class="badge ${rg}">${(a.region||"cn")==="global"?tr("国际"):tr("国内")}</span> <span class="badge ${esc(String(a.plan||"unknown").toLowerCase())}">${esc(planLabel(a.plan))}</span></td>
     <td class="cap"><span class="dot ${dotCls}"></span><span class="badge conc" data-conc="${esc(a.concurrency_key||a.auth_index)}">${cc.cur}/${a.concurrency_limit==null?"—":esc(String(a.concurrency_limit))}</span></td>
     <td><div class="cred-top"><b>${cr.known?cr.remain:"?"}</b>${cr.known?" / "+cr.size:""}</div>${cr.known?`<div class="mini"><i class="${barCls}" style="width:${pct}%"></i></div>`:""}</td>
     <td class="daily" title="${esc(dy.title||dy.sub||"")}"><div><span class="${dy.pill}">${dy.label}</span></div><div class="dsub">${esc(dy.sub||"")}</div></td>
-    <td>${warn?`<span class="badge warn" title="${esc(warnTitle)}">${tr("可能已封禁")}</span> `:""}<span class="badge ${st.cls}">${st.label}</span></td>
+    <td>${warn?`<span class="badge warn" title="${esc(warnTitle)}">${tr("可能已封禁")}</span> `:""}<span class="badge ${st.cls}">${a.manual_disabled?tr("手动停用"):st.label}</span></td>
     <td class="today-cell">${t.requests?esc(String(t.requests))+tr(" 次")+" · "+fmtCred(t.credit):"<span style=\"color:var(--mut)\">—</span>"}</td>
-    <td class="act"><span class="actgrp">${actionHTML}</span></td>
+    <td class="act"><span class="actgrp">${actionHTML}<button class="mini-btn" aria-expanded="${isOpen}" onclick="expandAccount(this.closest('tr').dataset.auth)">${tr("管理账号")}</button></span></td>
   </tr>`;
 }
 
@@ -1627,7 +1789,7 @@ function detailHTML(a){
     <span class="sep">|</span> ${tr("今日")} <b>${ci.today_credit||0}</b>
     <span class="sep">|</span> ${tr("累计")} <b>${ci.total_credits||0}</b>
     ${ci.activity_name?`<span class="sep">|</span> ${esc(ci.activity_name)}`:""}</div>`:"";
-  return `<tr class="detail-row"><td colspan="9"><div class="detail-inner">${head}${table}${checkin}</div></td></tr>`;
+  return `<tr class="detail-row"><td colspan="9"><div class="detail-inner">${accountTools(a)}${head}${table}${checkin}</div></td></tr>`;
 }
 
 function renderTable(){
@@ -1700,6 +1862,9 @@ function toggleAll(on){
 }
 function toggleRow(ev, idx){
   if(ev.target.closest("button,input,label,a")) return;
+  expandAccount(idx);
+}
+function expandAccount(idx){
   acctView.expanded.has(idx)?acctView.expanded.delete(idx):acctView.expanded.add(idx);
   renderTable();
   syncExpiryTimer();
@@ -1727,7 +1892,7 @@ async function refreshPicked(btn){
   renderSummary(lastAccounts);
 }
 async function checkinPicked(btn){
-  const list=pickedAccounts().filter(a=>(a.region||"cn")==="cn");
+  const list=pickedAccounts().filter(a=>!a.manual_disabled&&(a.region||"cn")==="cn");
   if(!list.length){ toast(tr("没有国内账号"),"warn"); return; }
   busy(btn,true);
   let ok=0, skip=0;
@@ -1872,7 +2037,7 @@ const REPORT_ALL_GAP_MS = 1500;
 // them, and shows progress on the button. Deliberately not a single fan-out
 // request: that hits every account at once.
 async function reportAll(btn){
-  const targets=(lastAccounts||[]).filter(a=>(a.region||"cn")==="global"&&!(a.daily&&a.daily.lit));
+  const targets=(lastAccounts||[]).filter(a=>!a.manual_disabled&&(a.region||"cn")==="global"&&!(a.daily&&a.daily.lit));
   if(!targets.length){
     const unknown=(lastAccounts||[]).some(a=>(a.region||"cn")==="global"&&!a.daily);
     toast(tr("全部已点亮"),"ok",unknown?tr("先刷新以获取状态"):"");
@@ -2123,9 +2288,11 @@ async function load(force, btn){
     }
     const accounts=d.accounts||[];
     lastAccounts=accounts;
+    growthSync(true);
     updateFilterCounts(accounts);
     if(!accounts.length){
       g.innerHTML=tr("<div class=\"loading\">暂无 CodeBuddy 账号</div>");
+      acctView.picked.clear();acctView.expanded.clear();renderTable();
       renderSummary([]);
       if(force) toast(tr("数据已刷新"), "warn", tr("暂无 CodeBuddy 账号"));
       return;
@@ -2261,7 +2428,7 @@ async function claimTrialAll(btn){
   busy(btn,true);
   try{
     const d=await api("/accounts");
-    const accounts=(d.accounts||[]).filter(a=>(a.region||"cn")==="global"&&!a.trial_claimed);
+    const accounts=(d.accounts||[]).filter(a=>!a.manual_disabled&&(a.region||"cn")==="global"&&!a.trial_claimed);
     if(!accounts.length){toast(tr("没有可领取的账号"),"warn");busy(btn,false);return;}
     let ok=0,fail=0,already=0;
     for(const a of accounts){
@@ -2534,6 +2701,272 @@ async function initUsage(){
   usageTimer=setInterval(()=>{if(vis()&&usageKeyOk!==false)loadUsage()},5000);
 }
 function fmtLocal(s){try{return new Date(s).toLocaleString(panelLanguage)}catch(e){return s}}
+
+// Handle account tools on both views without embedding account data in JS.
+const managing=new Set();
+let loginPending=false;
+document.addEventListener("click",event=>{
+  const btn=event.target.closest("button[data-manage]");
+  if(!btn||btn.disabled||btn.getAttribute("aria-pressed")==="true")return;
+  const idx=btn.closest(".account-tools").dataset.index;
+  const account=lastAccounts.find(a=>a.auth_index===idx);
+  if(!account){toast(tr("账号列表已变化，请先刷新"),"warn");return}
+  manageAccounts(btn.dataset.manage,[account],btn.dataset.profile);
+});
+function managePicked(action){
+  const list=pickedAccounts().filter(a=>action==="enable"?a.disabled:!a.manual_disabled);
+  const title=tr(action==="enable"?"启用":"停用");
+  if(!list.length){toast(tr("暂无可执行项"),"warn");return}
+  if(confirm(title+" · "+list.length+"\n"+tr("只会操作勾选的账号，是否继续？")))return manageAccounts(action,list);
+}
+async function accountPost(path,body){
+  const d=await api("/accounts/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(d.error)throw new Error(d.error);
+  return d;
+}
+async function manageAccounts(action,list,profile){
+  const ids=list.map(a=>a.auth_index), a=list[0];
+  if(!a||ids.some(id=>managing.has(id))||(action==="login"&&loginPending))return;
+  if(action==="test"&&!confirm(a.auth_index+"\n"+tr("将发送一次短对话，可能消耗积分。继续测试？")))return;
+  for(const id of ids)managing.add(id);
+  const buttons=Array.from(document.querySelectorAll(".account-tools")).filter(el=>managing.has(el.dataset.index)&&ids.includes(el.dataset.index));
+  for(const el of buttons)el.inert=true;
+  try{
+    if(action==="export"||action==="delete"){
+      await accountFile(action,a);
+      return;
+    }
+    if(action==="login"){
+      loginPending=true;
+      if(await loginAgain(a)){toast(tr("账号已更新"),"ok",a.auth_index);await load(false)}
+      return;
+    }
+    const d=await accountPost("manage",{action,auth_indices:ids,profile,confirm:action==="test"});
+    if(!Array.isArray(d.results)||d.results.length!==ids.length)throw new Error(tr("状态未知"));
+    const failed=d.results.filter(r=>r.error);
+    if(failed.length)toast(tr("账号操作失败"),"err",failed.map(r=>r.auth_index+": "+r.error).join(" · "));
+    if(failed.length===ids.length)return;
+    const r=d.results[0];
+    if(r.test)toast(tr("测试通过"),"ok",`${r.test.model} · ${r.test.elapsed_ms} ms · ${r.test.reply}`);
+    else toast(tr(action==="profile"?"出站身份已更新":"账号已更新"),"ok",r.nickname||String(ids.length-failed.length));
+    if(action==="disable"||action==="enable"){
+      for(const row of d.results)if(!row.error)acctView.picked.delete(row.auth_index);
+    }
+    await load(false);
+  }catch(e){toast(tr("账号操作失败"),"err",e.message||String(e))}
+  finally{
+    if(action==="login")loginPending=false;
+    for(const id of ids)managing.delete(id);
+    for(const el of buttons)el.inert=false;
+  }
+}
+async function loginAgain(a){
+  const dialog=document.getElementById("accountLogin"), link=document.getElementById("accountLoginURL");
+  const auth_index=a.auth_index;
+  const start=await accountPost("login",{auth_index});
+  const url=new URL(htmlUnescape(start.url));
+  if(url.protocol!=="https:"||!start.state)throw new Error(tr("登录链接无效"));
+  document.getElementById("accountLoginName").textContent=htmlUnescape(a.nickname||a.name||"")+" · "+auth_index;
+  link.href=url.href;
+  dialog.showModal();
+  const until=Date.now()+300000;
+  try{
+    while(Date.now()<until){
+      await new Promise(resolve=>{
+        const finish=()=>{clearTimeout(timer);dialog.removeEventListener("close",finish);resolve()};
+        const timer=setTimeout(finish,7000);
+        dialog.addEventListener("close",finish);
+      });
+      if(!dialog.open)return false;
+      const d=await accountPost("login",{auth_index,state:start.state});
+      if(d.status==="success")return true;
+      if(d.status!=="pending")throw new Error(tr("状态未知"));
+    }
+    throw new Error(tr("授权超时，请重新登录"));
+  }finally{dialog.close();link.removeAttribute("href")}
+}
+// Download and deletion use CPA's own file manager. The plugin never exposes
+// raw credential bytes in its dashboard, action results or error messages.
+async function accountFile(action,a){
+  const name=htmlUnescape(a.name), remove=action==="delete";
+  if(!/^workbuddy(?:-[^/\\]+)?\.json$/i.test(name))throw new Error(tr("账号列表已变化，请先刷新"));
+  if(remove){
+    if(prompt(tr("将从 CPA 删除本地凭据，无法撤销。输入完整文件名确认：")+"\n"+name)!==name)return;
+  }else if(!confirm(name+"\n"+tr("导出文件含登录令牌，请妥善保管。继续下载？")))return;
+  const key=getKey();
+  if(!key||Date.now()<authFailUntil)throw new Error(tr("请先输入管理密钥"));
+  const root=API.slice(0,API.lastIndexOf("/plugins/"));
+  const path=root+"/auth-files"+(remove?"":"/download")+"?name="+encodeURIComponent(name);
+  const response=await fetch(path,{method:remove?"DELETE":"GET",headers:authHeaders(key),credentials:"omit",cache:"no-store",redirect:"error"});
+  if(!response.ok)throw new Error(tr("权限不足或凭据文件不存在"));
+  if(remove){
+    const d=await response.json();
+    if(d.status!=="ok")throw new Error(tr("账号操作失败"));
+    acctView.picked.delete(a.auth_index);acctView.expanded.delete(a.auth_index);
+    toast(tr("已删除本地凭据"),"ok",name);await load(false);
+    return;
+  }
+  const link=document.createElement("a"), url=URL.createObjectURL(await response.blob());
+  link.href=url;link.download=name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+// CN tasks and benefits. A blank selector is the explicit all-accounts option.
+const growthView={accounts:[],rows:[],receipts:[],seq:0,loading:false,writing:false,error:""};
+const growthEl=id=>document.getElementById("growth"+id);
+const growthText=value=>esc(htmlUnescape(String(value??"")));
+const growthLabels={
+  checked_in:"已签到",checkin:"已签到",traveling:"旅行中",idle:"可出发",arrived:"已抵达",daily_limit:"今日旅行已完成",
+  returned:"已领取旅行奖励",departed:"旅行已出发",need_buddy:"请先完成并领取 first_buddy 任务",unknown:"状态未知",
+  claimed:"已领取",completed:"已达标",accepted:"已接取",in_progress:"进行中",not_accepted:"未接取",not_claimable:"当前任务不可领奖",
+  locked:"尚未解锁",available:"可领奖",redeemable:"可领奖",claimable:"可领奖",ready:"可领奖",unlocked:"可领奖",
+  makeup:"已补签",open:"已开启盲盒",draw:"已抽奖一次",no_gap:"昨日无需补签",no_cards:"无可用补签卡",
+  no_quota:"盲盒额度或能量不足",no_chances:"无抽奖机会",ineligible:"该账号不可用"
+};
+function growthLabel(code){return Object.hasOwn(growthLabels,code)?tr(growthLabels[code]):growthText(code||"—")}
+function growthSaveAuto(on){try{localStorage.setItem("workbuddy-growth-auto-claim",on?"1":"0")}catch(_){}}
+try{growthEl("AutoClaim").checked=localStorage.getItem("workbuddy-growth-auto-claim")==="1"}catch(_){}
+function growthName(a){
+  const name=a.label||a.nickname||a.name||a.auth_index;
+  return growthText(name)+(name!==a.auth_index?" · "+growthText(a.auth_index):"");
+}
+function growthSync(reload){
+  const v=growthView, sel=growthEl("Account"), prev=sel.value, hadAccounts=v.accounts.length>0;
+  v.accounts=lastAccounts.filter(a=>a.cn_growth&&!a.disabled&&a.auth_index);
+  growthEl("Count").textContent=tr("国内个人账号")+" · "+v.accounts.length;
+  growthEl("Actions").hidden=!v.accounts.length;
+  sel.innerHTML=v.accounts.map(a=>`<option value="${esc(a.auth_index)}">${growthName(a)}</option>`).join("")+
+    (v.accounts.length>1?`<option value="">${tr("全部国内个人账号")} (${v.accounts.length})</option>`:"");
+  if(v.accounts.some(a=>a.auth_index===prev)||(hadAccounts&&!prev&&v.accounts.length>1))sel.value=prev;
+  if(reload&&!v.writing)return growthQuery();
+  growthRender();
+}
+function growthToggle(){if(!growthView.writing)return growthQuery()}
+function growthSelect(idx){growthEl("Account").value=idx;return growthQuery()}
+async function growthQuery(refresh=false,keepReceipt=false){
+  const v=growthView;
+  if(v.writing)return;
+  const seq=++v.seq, idx=growthEl("Account").value;
+  v.rows=[];v.error="";v.loading=false;
+  if(!keepReceipt)v.receipts=[];
+  if(!growthEl("").open||!v.accounts.length){growthRender();return}
+  v.loading=true;growthRender();
+  try{
+    const scope=idx?"auth_index="+encodeURIComponent(idx):"all=true";
+    const d=await api("/tasks?"+scope+(refresh?"&refresh=true":""));
+    if(seq!==v.seq)return;
+    if(d.error||!Array.isArray(d.results))throw new Error(d.error||tr("刷新失败"));
+    v.rows=d.results;
+    const byIndex=new Map(v.accounts.map(a=>[a.auth_index,a]));
+    let changed=false;
+    for(const row of v.rows){
+      const a=byIndex.get(row.auth_index), s=row.snapshot;
+      if(!s||!a)continue;
+      if(s.checkin){a.checkin=s.checkin;changed=true}
+      if(s.credits){a.credits=s.credits;a.exhausted=s.exhausted;changed=true}
+    }
+    if(changed){updateFilterCounts(lastAccounts);renderAccounts();renderSummary(lastAccounts)}
+  }catch(e){if(seq===v.seq)v.error=e.message||String(e)}
+  finally{if(seq===v.seq){v.loading=false;growthRender()}}
+}
+async function growthRun(action,taskCode){
+  const v=growthView, idx=growthEl("Account").value;
+  if(!growthEl("").open||v.writing||v.loading||!v.accounts.length)return;
+  const acct=v.accounts.find(a=>a.auth_index===idx);
+  if(idx&&!acct||!idx&&v.accounts.length<2)return;
+  const op=idx?{action,auth_index:idx}:{action,all:true};
+  if(action==="accept")op.auto_claim=growthEl("AutoClaim").checked;
+  if(action==="claim"){
+    if(!acct||!taskCode)return;
+    op.task_code=taskCode;
+  }
+  const question={makeup:"确认消耗 1 张补签卡补签昨日？",draw:"确认消耗 1 次抽奖机会？",open:"确认消耗成长能量开启 1 个 Buddy 盲盒？"}[action];
+  if(question){
+    if(!acct||!confirm(htmlUnescape(acct.label||acct.nickname||acct.name||"")+" ("+idx+")\n"+tr(question)))return;
+    op.confirm=true;
+  }else if(!idx&&!confirm(tr("对全部已启用的国内个人账号执行此操作？")+" ("+v.accounts.length+")"))return;
+  v.writing=true;v.error="";v.receipts=[];growthRender();
+  try{
+    const d=await api("/tasks/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(op)});
+    if(d.error||!Array.isArray(d.results))throw new Error(d.error||tr("状态未知"));
+    v.receipts=d.results;
+  }catch(e){v.error=tr("请求未确认，请刷新核对后再操作")+" · "+(e.message||String(e))}
+  finally{v.writing=false}
+  if(v.error){v.rows=[];growthRender();return}
+  await growthQuery(true,true);
+}
+function growthErrors(r){return (r.errors||[]).map(msg=>`<div class="growth-error">${growthText(msg)}</div>`).join("")}
+function growthReward(credit,energy){
+  return [credit?"+"+growthText(credit)+tr(" 积分"):"",energy?"+"+growthText(energy)+" "+tr("能量"):""].filter(Boolean).join(" · ");
+}
+function growthReceipt(r){
+  const details=[];
+  if(r.accepted?.length)details.push(tr("已接取")+" "+r.accepted.length);
+  if(r.claimed?.length)details.push(tr("已领取")+" "+r.claimed.length);
+  if(r.redeemed?.length)details.push(tr("连登奖励")+" "+growthText(r.redeemed.join(", ")));
+  if(r.done||r.skipped)details.push(growthLabel(r.done||r.skipped));
+  if(r.detail)details.push(growthText(r.detail));
+  if(r.credit||r.energy)details.push(growthReward(r.credit,r.energy));
+  if(!details.length&&!r.errors?.length)details.push(tr("暂无可执行项"));
+  return `<div><b>${growthText(r.auth_index)}</b> · ${details.join(" · ")}${growthErrors(r)}</div>`;
+}
+function growthCheckin(ci){return ci?tr(!ci.active?"未启用":ci.today_checked_in?"已签到":"未签到"):"—"}
+function growthTrip(t){return growthLabel(t?.state==="idle"&&t.daily_limit_reached?"daily_limit":t?.state)}
+function growthTable(headings,rows,tableClass=""){
+  return `<div class="tbl-wrap"><table class="acct-table ${tableClass}"><thead><tr>${headings.map(h=>`<th>${tr(h)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function growthAll(rows){
+  const accounts=new Map(growthView.accounts.map(a=>[a.auth_index,a]));
+  const body=rows.map(r=>{
+    const s=r.snapshot||{}, a=accounts.get(r.auth_index);
+    const claimable=s.tasks?.filter(t=>t.claimable).length??"—";
+    return `<tr><td class="growth-name">${growthName(a||r)}${growthErrors(r)}</td><td>${growthCheckin(s.checkin)}</td>
+      <td>${s.streak?.streak?.days??"—"}</td><td>${s.streak?.makeup_cards?.balance??"—"}</td><td>${s.lottery?.chances??"—"}</td>
+      <td>${growthTrip(s.travel)}</td><td>${s.energy?.balance??"—"}</td><td>${s.credits?.grant_size??"—"}</td><td>${claimable}</td>
+      <td>${a?`<button class="mini-btn" data-index="${esc(a.auth_index)}" onclick="growthSelect(this.dataset.index)">${tr("查看任务")}</button>`:"—"}</td></tr>`;
+  }).join("");
+  return `<p class="growth-note">${tr("仅操作已启用的国内个人账号。选择单个账号可查看任务明细并使用补签卡、抽奖或开启盲盒。")}</p>`+
+    growthTable(["账号","签到","连登天数","补签卡","抽奖次数","猫猫旅行","能量余额","在列福利包积分","可领奖","操作"],body);
+}
+function growthTaskRow(t){
+  const p=t.progress||{}, goal=p.target>0?p.target:"—";
+  const label=t.claimable?tr("可领奖"):t.task_type==="auto"&&t.accept_status==="not_accepted"?tr("自动任务"):growthLabel(t.accept_status);
+  const reward=[growthReward(t.reward_credit,t.reward_energy),t.task_code==="first_buddy"?"Buddy":""].filter(Boolean).join(" · ");
+  const claim=t.claimable?`<button class="mini-btn" data-task="${esc(t.task_code)}" onclick="growthRun('claim',this.dataset.task)">${tr("领取奖励")}</button>`:"—";
+  return `<tr><td class="growth-name"><b>${growthText(t.title||t.task_code)}</b><small>${growthText(t.description||t.task_desc)}</small></td>
+    <td class="${t.claimable?"growth-ok":""}">${label}</td><td>${growthText(p.current??"—")} / ${growthText(goal)}</td>
+    <td>${reward||"—"}</td><td>${claim}</td></tr>`;
+}
+function growthSingle(row){
+  const s=row.snapshot;
+  if(!s)return growthErrors(row)+growthLabel(row.skipped);
+  const ci=s.checkin, st=s.streak, cards=st?.makeup_cards?.balance, chances=s.lottery?.chances, q=s.quota;
+  const metrics=[["签到",growthCheckin(ci)],["活动期数",ci?.season],["连登天数",st?.streak?.days],["补签卡",cards],
+    ["抽奖次数",chances],["猫猫旅行",growthTrip(s.travel)],["能量余额",s.energy?.balance],["在列福利包积分",s.credits?.grant_size]];
+  const tiers=st?.redemption_status, tierText=[7,14,28].map(n=>n+" "+tr("天")+" · "+growthLabel(tiers?.[`tier_${n}d_status`])).join("　");
+  const tasks=s.tasks?.length?growthTable(["成长任务","状态","任务进度","任务奖励","操作"],s.tasks.map(growthTaskRow).join(""),"growth-tasks"):
+    `<div class="growth-note">${s.tasks?tr("暂无成长任务"):tr("刷新失败")}</div>`;
+  return growthErrors(row)+`<dl class="growth-metrics">${metrics.map(([k,val])=>`<div><dt>${tr(k)}</dt><dd>${val??"—"}</dd></div>`).join("")}</dl>
+    <div class="bar"><span class="summary-meta">${tr("连登奖励")} · ${tierText}</span>
+      <button class="mini-btn" onclick="growthRun('makeup')" ${cards>0?"":"disabled"}>${tr("补签昨日")}</button>
+      <button class="mini-btn" onclick="growthRun('draw')" ${chances>0?"":"disabled"}>${tr("抽奖一次")}</button>
+      <button class="mini-btn" onclick="growthRun('open')" ${q?.affordable>0&&q.max_open_count>0?"":"disabled"}>${tr("开启一个 Buddy 盲盒")}</button>
+    </div>`+tasks;
+}
+function growthRender(){
+  const v=growthView, sel=growthEl("Account"), status=growthEl("Status"), data=growthEl("Data");
+  sel.disabled=v.writing;
+  let note=v.receipts.length?`<div class="growth-receipt"><b>${tr("操作结果")}</b>${v.receipts.map(growthReceipt).join("")}</div>`:"";
+  if(v.error)note+=`<div class="growth-error">${growthText(v.error)}</div>`;
+  else if(v.loading||v.writing)note+=`<div class="growth-note"><span class="spin"></span> ${tr(v.writing?"正在处理…":"加载中…")}</div>`;
+  else if(!v.rows.length)note+=`<div class="growth-note">${tr("暂无可用的国内个人账号")}</div>`;
+  status.innerHTML=note;
+  data.innerHTML=v.rows.length?(sel.value?growthSingle(v.rows[0]):growthAll(v.rows))+
+    `<p class="growth-note">${tr("仅统计当前返回的福利资源包额度，不含已过期或未列出的历史发放。")}</p>`:"";
+  growthEl("Actions").querySelectorAll("button").forEach((button,i)=>{button.disabled=v.loading||v.writing||(i>0&&!v.rows.some(r=>r.snapshot))});
+  if(v.writing)data.querySelectorAll("button").forEach(button=>{button.disabled=true});
+}
+
 /* Start usage polling after initial account load (usage is local & cheap). */
 window.addEventListener("load",()=>setTimeout(()=>{try{initUsage()}catch(e){}},400));
 

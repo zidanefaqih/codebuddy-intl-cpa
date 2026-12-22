@@ -8,6 +8,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -89,6 +90,9 @@ func disableAuth(authIndex, authID string, sa *storedAuth, cr *creditsSummary, r
 	if err != nil {
 		return fmt.Errorf("get physical auth: %w", err)
 	}
+	if manuallyStopped(phys) {
+		return nil
+	}
 	if parseDisabledFromAuthJSON(phys.JSON) {
 		// already disabled; still refresh note if needed
 		if lifecycleStateUnchanged(authID, true, note) {
@@ -134,6 +138,9 @@ func reenableAuth(authIndex, authID string, sa *storedAuth, cr *creditsSummary) 
 	if err != nil {
 		return fmt.Errorf("get physical auth: %w", err)
 	}
+	if manuallyStopped(phys) {
+		return nil
+	}
 	name, path, legacyPath := resolveAuthFileTarget(sa, phys)
 	var raw []byte
 	if phys != nil {
@@ -160,6 +167,9 @@ func deleteAuth(authIndex, authID string, sa *storedAuth) error {
 	phys, err := hostAuthGetPhysical(authIndex)
 	if err != nil {
 		return err
+	}
+	if manuallyStopped(phys) {
+		return nil
 	}
 	path := strings.TrimSpace(phys.Path)
 	if path == "" {
@@ -210,7 +220,11 @@ func deleteAuth(authIndex, authID string, sa *storedAuth) error {
 			legacy := filepath.Join(dir, authFileName)
 			// A-36: same path safety as primary deleteAuthFileInDir.
 			if isLegacyWorkbuddyAuthName(filepath.Base(legacy)) {
-				_ = deleteAuthFileInDir(legacy, dir)
+				if raw, err := os.ReadFile(legacy); err == nil {
+					if old, err := parseStored(raw); err == nil && old.Account.UID == sa.Account.UID && !old.manualDisabled {
+						_ = deleteAuthFileInDir(legacy, dir)
+					}
+				}
 			}
 		}
 	}
@@ -250,6 +264,9 @@ func syncAuthNote(authIndex, authID string, sa *storedAuth, cr *creditsSummary, 
 	if err != nil {
 		return fmt.Errorf("get physical auth: %w", err)
 	}
+	if manuallyStopped(phys) {
+		return nil
+	}
 	name, path, legacyPath := resolveAuthFileTarget(sa, phys)
 	// Re-read disabled from disk as source of truth.
 	disabled = parseDisabledFromAuthJSON(phys.JSON)
@@ -286,6 +303,9 @@ func reconcileOneAccount(authIndex, authID string, force bool) (action lifecycle
 	sa, phys, err := hostAuthGetBundle(authIndex)
 	if err != nil {
 		return lifecycleNone, err
+	}
+	if sa.manualDisabled {
+		return lifecycleNone, nil
 	}
 	disabled := false
 	if phys != nil {

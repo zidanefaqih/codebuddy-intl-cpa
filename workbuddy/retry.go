@@ -111,6 +111,9 @@ func buildBareFailoverPool(routedAuthID, model string, primaryStorage ...[]byte)
 		primary := &failoverCandidate{AuthID: routedAuthID, RecordID: routedAuthID}
 		if len(primaryStorage) > 0 && len(primaryStorage[0]) > 0 {
 			if sa, parseErr := parseStored(primaryStorage[0]); parseErr == nil {
+				if sa.manualDisabled {
+					return pool
+				}
 				primary.Auth = sa
 				primary.Aliases = []string{authFileNameFor(sa)}
 			}
@@ -178,6 +181,9 @@ func buildBareFailoverPool(routedAuthID, model string, primaryStorage ...[]byte)
 				continue
 			}
 		}
+		if cand.Auth != nil && cand.Auth.manualDisabled {
+			continue
+		}
 		cand.RateModel = candidateRateModel(model, cand.Auth)
 		if candidateOnCooldown(cand) {
 			if candidateSoftCooldown(cand) {
@@ -203,6 +209,9 @@ func buildBareFailoverPool(routedAuthID, model string, primaryStorage ...[]byte)
 		primary := &failoverCandidate{AuthID: routedAuthID, RecordID: routedAuthID}
 		if len(primaryStorage) > 0 && len(primaryStorage[0]) > 0 {
 			if sa, parseErr := parseStored(primaryStorage[0]); parseErr == nil {
+				if sa.manualDisabled {
+					return pool
+				}
 				primary.Auth = sa
 				primary.Aliases = []string{authFileNameFor(sa)}
 			}
@@ -255,7 +264,7 @@ func buildRequestFailoverPool(model, routedAuthID string, routedStorage []byte, 
 
 // authInRealm reports whether a credential belongs to the given realm.
 func authInRealm(sa *storedAuth, realm string) bool {
-	if sa == nil {
+	if sa == nil || sa.manualDisabled {
 		return false
 	}
 	if realm == realmGlobal {

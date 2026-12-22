@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"strings"
 	"time"
 
@@ -66,30 +67,45 @@ func doJSON(client *http.Client, method, fullURL string, headers func(*http.Requ
 }
 
 func handleStartLogin(raw []byte) ([]byte, error) {
-	client := newLoginClient()
-	// The realm decides both who issues the state and which login page the user
-	// lands on: the CN issuer's authUrl is served by copilot.tencent.com, whose
-	// login page redirects to codebuddy.cn (issue #5), while the Intl issuer's
-	// stays on www.codebuddy.ai.
-	ep := loginEndpointsForRegion(oauthRegionValue())
-	data, _, err := doJSON(client, http.MethodPost, ep.authState, func(r *http.Request) { loginHeaders(r, ep) }, bytes.NewReader([]byte("{}")))
+	region := oauthRegionValue()
+	st, err := startBrowserLogin(region, nil)
 	if err != nil {
-		return nil, fmt.Errorf("auth state failed (%s issuer): %w", ep.region, err)
+		return nil, err
 	}
-	var st authStateData
-	_ = json.Unmarshal(data, &st)
-	if st.State == "" || st.AuthURL == "" {
-		return nil, fmt.Errorf("auth state: missing state or authUrl — please restart the login flow")
-	}
-	startLoginJanitor()
-	loginStates.Store(st.State, &loginCtx{client: client, expires: time.Now().Add(loginTTL), endpoints: ep})
 	return okEnvelope(pluginapi.AuthLoginStartResponse{
 		Provider:  providerName,
 		URL:       st.AuthURL,
 		State:     st.State,
 		ExpiresAt: time.Now().Add(loginTTL).UTC(),
-		Metadata:  map[string]any{"logo": pluginLogoURL, "region": ep.region},
+		Metadata:  map[string]any{"logo": pluginLogoURL, "region": region},
 	})
+}
+
+func startBrowserLogin(region string, account *accountLoginTarget) (authStateData, error) {
+	client := newLoginClient()
+	// The realm decides both who issues the state and which login page the user
+	// lands on: the CN issuer's authUrl is served by copilot.tencent.com, whose
+	// login page redirects to codebuddy.cn (issue #5), while the Intl issuer's
+	// stays on www.codebuddy.ai.
+	ep := loginEndpointsForRegion(region)
+	data, _, err := doJSON(client, http.MethodPost, ep.authState, func(r *http.Request) { loginHeaders(r, ep) }, bytes.NewReader([]byte("{}")))
+	if err != nil {
+		return authStateData{}, fmt.Errorf("auth state failed (%s issuer): %w", ep.region, err)
+	}
+	var st authStateData
+	if json.Unmarshal(data, &st) != nil || strings.TrimSpace(st.State) == "" || st.AuthURL == "" {
+		return authStateData{}, fmt.Errorf("auth state: missing state or authUrl — please restart the login flow")
+	}
+	if account != nil && !validAccountLoginURL(st, ep) {
+		return authStateData{}, fmt.Errorf("auth state: invalid login URL")
+	}
+	startLoginJanitor()
+	lc := &loginCtx{client: client, expires: time.Now().Add(loginTTL), endpoints: ep, account: account}
+	// Never replace another flow's identity binding, even on a duplicate issuer state.
+	if _, loaded := loginStates.LoadOrStore(st.State, lc); loaded {
+		return authStateData{}, fmt.Errorf("auth state: duplicate login state")
+	}
+	return st, nil
 }
 
 func handlePollLogin(raw []byte) ([]byte, error) {
@@ -102,14 +118,34 @@ func handlePollLogin(raw []byte) ([]byte, error) {
 		return nil, fmt.Errorf("poll: empty state")
 	}
 	v, ok := loginStates.Load(state)
-	if !ok {
+	if !ok || v.(*loginCtx).account != nil {
 		return nil, fmt.Errorf("poll: unknown state (restart login) — the login session was lost; please re-initiate login")
 	}
 	lc := v.(*loginCtx)
 	if time.Now().After(lc.expires) {
-		loginStates.Delete(state)
+		loginStates.CompareAndDelete(state, lc)
 		return nil, fmt.Errorf("poll: login expired (5 min timeout) — please re-initiate login and complete within 5 minutes")
 	}
+	sa, err := pollBrowserLogin(lc, state)
+	if sa == nil && err == nil {
+		return okEnvelope(pluginapi.AuthLoginPollResponse{
+			Status:  pluginapi.AuthLoginStatusPending,
+			Message: "waiting for login",
+		})
+	}
+	loginStates.CompareAndDelete(state, lc)
+	if err != nil {
+		return nil, err
+	}
+	return okEnvelope(pluginapi.AuthLoginPollResponse{
+		Status: pluginapi.AuthLoginStatusSuccess,
+		Auth:   toAuthData(sa),
+	})
+}
+
+// pollBrowserLogin returns (nil, nil) while pending. The caller owns the state
+// and decides how to consume a completed login; only the host receives AuthData.
+func pollBrowserLogin(lc *loginCtx, state string) (*storedAuth, error) {
 	// Poll the gateway that issued this state. login/account is realm-scoped and
 	// the login state itself is meaningless to the other issuer, so the realm
 	// resolved at start time is authoritative here. A state stored by a
@@ -126,26 +162,20 @@ func handlePollLogin(raw []byte) ([]byte, error) {
 	// with the token bundle once complete. login/account sits behind the
 	// openresty gateway and is rejected (401) until login finishes, so probe
 	// token first and only fetch account once we hold a bearer.
-	tokRaw, status, errTok := doJSON(lc.client, http.MethodGet, ep.authToken+state, func(r *http.Request) { loginHeaders(r, ep) }, nil)
+	queryState := url.QueryEscape(state)
+	tokRaw, status, errTok := doJSON(lc.client, http.MethodGet, ep.authToken+queryState, func(r *http.Request) { loginHeaders(r, ep) }, nil)
 	if errTok != nil {
 		// Transport-level failures and 5xx are real errors, not "still waiting":
 		// surface them so the user sees a failure instead of polling until TTL.
 		if status == 0 || status >= 500 {
-			loginStates.Delete(state)
 			return nil, fmt.Errorf("poll: token endpoint error: %w — upstream may be temporarily unavailable; retry in a few minutes", errTok)
 		}
 		// 4xx / business-code responses mean the login is still pending.
-		return okEnvelope(pluginapi.AuthLoginPollResponse{
-			Status:  pluginapi.AuthLoginStatusPending,
-			Message: "waiting for login",
-		})
+		return nil, nil
 	}
 	var tok tokenData
 	if err := json.Unmarshal(tokRaw, &tok); err != nil || tok.AccessToken == "" {
-		return okEnvelope(pluginapi.AuthLoginPollResponse{
-			Status:  pluginapi.AuthLoginStatusPending,
-			Message: "waiting for login",
-		})
+		return nil, nil
 	}
 
 	var acct accountData
@@ -153,11 +183,17 @@ func handlePollLogin(raw []byte) ([]byte, error) {
 		loginHeaders(r, ep)
 		r.Header.Set("Authorization", "Bearer "+tok.AccessToken)
 	}
-	if acctRaw, _, errAcct := doJSON(lc.client, http.MethodGet, ep.loginAcct+state, acctHeaders, nil); errAcct == nil {
-		_ = json.Unmarshal(acctRaw, &acct)
+	acctRaw, _, errAcct := doJSON(lc.client, http.MethodGet, ep.loginAcct+queryState, acctHeaders, nil)
+	if errAcct != nil || json.Unmarshal(acctRaw, &acct) != nil {
+		// The generic login historically accepts a missing profile. Re-login
+		// must never trust a partial decode (for example, a bad enterpriseId).
+		if lc.account != nil {
+			return nil, fmt.Errorf("poll: account identity unavailable")
+		}
+		acct = accountData{}
 	}
 
-	sa := &storedAuth{
+	return &storedAuth{
 		Auth: storedTokens{
 			AccessToken:  tok.AccessToken,
 			RefreshToken: tok.RefreshToken,
@@ -165,12 +201,7 @@ func handlePollLogin(raw []byte) ([]byte, error) {
 			Domain:       tok.Domain,
 		},
 		Account: storedAccount(acct),
-	}
-	loginStates.Delete(state)
-	return okEnvelope(pluginapi.AuthLoginPollResponse{
-		Status: pluginapi.AuthLoginStatusSuccess,
-		Auth:   toAuthData(sa),
-	})
+	}, nil
 }
 
 func handleRefreshAuth(raw []byte) ([]byte, error) {

@@ -166,6 +166,10 @@ func handleClaimTrial(req pluginapi.ManagementRequest) map[string]any {
 				out = map[string]any{"auth_index": authIndex, "error": err.Error()}
 				return
 			}
+			if sa.manualDisabled {
+				out = map[string]any{"auth_index": authIndex, "error": "account manually disabled"}
+				return
+			}
 			if !isGlobalDomain(sa.Auth.Domain) {
 				out = map[string]any{"auth_index": authIndex, "error": "专家加油包仅适用于国际版账号"}
 				return

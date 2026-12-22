@@ -68,9 +68,18 @@ var (
 	clientVersionRefresh = refreshClientVersion
 )
 
-// identityFor returns the client identity the account's realm expects: the IDE
-// channel for Intl accounts, the CLI channel for CN (and legacy) accounts.
+// Keep the existing realm default unless the operator selected a profile.
 func identityFor(sa *storedAuth) string {
+	if sa != nil {
+		switch sa.clientProfile {
+		case "wb":
+			return "WorkBuddy"
+		case "vsc":
+			return "VSCode"
+		case "cli":
+			return "CLI"
+		}
+	}
 	if sa != nil && isGlobalDomain(sa.Auth.Domain) {
 		return "IDE"
 	}

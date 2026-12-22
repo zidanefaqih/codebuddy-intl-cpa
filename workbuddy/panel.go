@@ -23,6 +23,9 @@ type wbAccount struct {
 	Plan               string `json:"plan"`
 	Status             string `json:"status"`
 	Disabled           bool   `json:"disabled"`
+	CNGrowth           bool   `json:"cn_growth,omitempty"`
+	ManualDisabled     bool   `json:"manual_disabled,omitempty"`
+	ClientProfile      string `json:"client_profile,omitempty"`
 	Exhausted          bool   `json:"exhausted"`
 	ConcurrencyCurrent int    `json:"concurrency_current"`
 	ConcurrencyLimit   int    `json:"concurrency_limit"`
@@ -197,6 +200,9 @@ func buildDashboardEx(force, fetchCredits bool) map[string]any {
 			acct.Nickname = sa.Account.Nickname
 			acct.UID = sa.Account.UID
 			acct.Region = accountRegion(sa)
+			acct.CNGrowth = !acct.Disabled && personalCN(sa)
+			acct.ManualDisabled = sa.manualDisabled
+			acct.ClientProfile = sa.clientProfile
 			if w, ok := accountWarningFor(f.AuthIndex, f.ID, sa.Account.UID); ok {
 				w := w
 				acct.Warning = &w
