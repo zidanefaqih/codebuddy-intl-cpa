@@ -160,6 +160,7 @@ type loginCtx struct {
 	// the same gateway: a state minted by one issuer is meaningless to the
 	// other, and login/account is realm-scoped.
 	endpoints loginEndpoints
+	account   *accountLoginTarget
 }
 
 // loginBaseCN / loginBaseGlobal mirror upstreamBaseCN / upstreamBaseGlobal for
@@ -550,8 +551,10 @@ var modelAliasCache struct {
 
 // storedAuth is the on-disk shape of a workbuddy credential.
 type storedAuth struct {
-	Auth    storedTokens  `json:"auth"`
-	Account storedAccount `json:"account"`
+	Auth           storedTokens  `json:"auth"`
+	Account        storedAccount `json:"account"`
+	manualDisabled bool
+	clientProfile  string
 
 	// rawJSON keeps provider fields that this plugin does not model yet. It is
 	// intentionally excluded from JSON marshaling; persistence helpers overlay
@@ -632,6 +635,12 @@ func parseStored(raw []byte) (*storedAuth, error) {
 	}
 	if sa.Auth.AccessToken == "" {
 		return nil, fmt.Errorf("parse_error: missing accessToken")
+	}
+	if flag := probe[manualDisabledKey]; string(flag) == "true" {
+		sa.manualDisabled = parseDisabledFromAuthJSON(raw)
+	}
+	if profile := probe[clientProfileKey]; len(profile) > 0 {
+		_ = json.Unmarshal(profile, &sa.clientProfile)
 	}
 	// Keep the original document so AuthData and later import/refresh saves do
 	// not discard provider-specific fields unknown to storedAuth.
@@ -757,9 +766,7 @@ func backendHeaders(req *http.Request, sa *storedAuth) {
 	} else {
 		req.Header.Set("X-No-Department-Info", "1")
 	}
-	// Client identity the upstream validates: realm-aware UA (IDE for Intl, CLI
-	// for CN), X-Product, X-IDE-Type/X-IDE-Name, x-codebuddy-request and the
-	// optional device token. See client_identity.go for why this matters (11128).
+	// Apply the saved client profile, falling back to the regional default.
 	applyIdentityHeaders(req, sa)
 
 	// Stable conversation ID enables CodeBuddy prompt cache (KV cache hit).

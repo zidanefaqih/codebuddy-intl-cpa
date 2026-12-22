@@ -292,6 +292,20 @@ func packageRemainUsed(a resourcePackage) (remain, used, size int64) {
 	return remain, used, size
 }
 
+func (p *resourcePackage) isBenefitGrant() bool {
+	if strings.Contains(p.PackageName, "裂变") {
+		return true
+	}
+	for _, attr := range p.AccountAttributes {
+		if attr.Key == "grantReason" {
+			reason, _ := attr.Value.(string)
+			return strings.Contains(reason, "签到") || strings.Contains(reason, "成长") ||
+				strings.Contains(reason, "活动") || strings.Contains(reason, "裂变")
+		}
+	}
+	return false
+}
+
 func fetchUserResource(sa *storedAuth) (*creditsSummary, error) {
 	now := time.Now()
 	// Status 0=active, 3=exhausted-but-still-listed. PageSize 100 covers the
@@ -331,6 +345,9 @@ func fetchUserResource(sa *storedAuth) (*creditsSummary, error) {
 		sum.TotalRemain += remain
 		sum.TotalUsed += used
 		sum.TotalSize += size
+		if a.isBenefitGrant() {
+			sum.GrantSize += size
+		}
 		sum.Packages = append(sum.Packages, packageSummary{
 			Name:       a.PackageName,
 			Remain:     remain,

@@ -92,6 +92,12 @@ schedulerLoop → runAutoCheckin (sem=4 concurrent)
           → authfile.go applies: hostAuthPersist / deleteAuth
 ```
 
+### On-demand growth and account controls
+
+`GET /tasks` loads CN personal task, travel, streak, energy, lottery and quota data independently and reuses the billing cache. `POST /tasks/run` requires an explicit `auth_index` or `all: true`. Up to four accounts run concurrently; each write takes the existing account lock before reading the physical credential and upstream progress. Spending actions require one account and `confirm: true`. No growth action is scheduled.
+
+`POST /accounts/manage` accepts explicit indices for enable/disable and one index for profile, nickname or chat testing. `workbuddy_manual_disabled` distinguishes a manual stop from lifecycle-managed exhaustion. `workbuddy_client_profile` overrides the region's client identity. `POST /accounts/login` starts or polls a single-use browser login bound to the original account and region. Export and delete use the host's `/auth-files` endpoints, not a second credential API.
+
 ### Dashboard load
 
 ```

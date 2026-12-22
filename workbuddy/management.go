@@ -38,6 +38,8 @@ type creditsSummary struct {
 	TotalUsed int64 `json:"total_used"`
 	// TotalSize is the credit capacity/pool (sum of package sizes). remain+used ≈ size.
 	TotalSize int64 `json:"total_size"`
+	// GrantSize counts the capacity of listed benefit packages, not lifetime earnings.
+	GrantSize int64 `json:"grant_size"`
 	// PackCount is number of resource packages included in the aggregate.
 	PackCount int `json:"pack_count"`
 	// FetchedAt is when this snapshot was taken (RFC3339). Upstream billing lag
@@ -91,6 +93,10 @@ type resourcePackage struct {
 	CycleCapacitySize   int64  `json:"CycleCapacitySize"`
 	CycleStartTime      string `json:"CycleStartTime"`
 	CycleEndTime        string `json:"CycleEndTime"`
+	AccountAttributes   []struct {
+		Key   string `json:"Key"`
+		Value any    `json:"Value"`
+	} `json:"AccountAttributes"`
 }
 
 // -----------------------------------------------------------------------------
@@ -146,10 +152,14 @@ func managementRegistration() managementRegistrationResponse {
 	return managementRegistrationResponse{
 		Routes: []managementRoute{
 			{Method: http.MethodGet, Path: base + "/accounts", Description: "List CodeBuddy accounts with credits, plan, check-in and current account concurrency."},
+			{Method: http.MethodPost, Path: base + "/accounts/manage", Description: "Manage selected WorkBuddy accounts: disable, enable, test, nickname, profile."},
+			{Method: http.MethodPost, Path: base + "/accounts/login", Description: "Start or poll browser re-login for one existing WorkBuddy account."},
 			{Method: http.MethodGet, Path: base + "/concurrency", Description: "Lightweight snapshot of active plugin account slots (current/2; process-local)."},
 			{Method: http.MethodPost, Path: base + "/refresh", Description: "Force refresh quota/cache for all accounts."},
 			{Method: http.MethodPost, Path: base + "/checkin", Description: "Manually check in one account (auth_index) or all."},
 			{Method: http.MethodPost, Path: base + "/checkin/config", Description: "Toggle auto check-in (enabled: true/false)."},
+			{Method: http.MethodGet, Path: base + "/tasks", Description: "Read CN personal growth tasks and benefits for auth_index or all=true."},
+			{Method: http.MethodPost, Path: base + "/tasks/run", Description: "Run one CN task or benefit action for auth_index or all=true. Spending requires a single account and confirmation."},
 			{Method: http.MethodGet, Path: base + "/credits", Description: "Get real-time credits for one (auth_index query) or all accounts."},
 			{Method: http.MethodPost, Path: base + "/import", Description: "Import CodeBuddy credential JSON (nested or flat) into host auth store."},
 			{Method: http.MethodPost, Path: base + "/trial", Description: "Claim expert trial pack for one Global account (auth_index). One-time 250 credits / 14 days."},
@@ -208,6 +218,10 @@ func handleManagement(raw []byte) ([]byte, error) {
 	switch {
 	case req.Method == http.MethodGet && path == base+"/accounts":
 		return okEnvelope(mgmtJSONResponse(http.StatusOK, buildDashboardEx(false, false)))
+	case req.Method == http.MethodPost && path == base+"/accounts/manage":
+		return okEnvelope(handleManageAccounts(req))
+	case req.Method == http.MethodPost && path == base+"/accounts/login":
+		return okEnvelope(handleAccountLogin(req))
 	case req.Method == http.MethodGet && path == base+"/concurrency":
 		return okEnvelope(mgmtJSONResponse(http.StatusOK, map[string]any{
 			"limit": maxAccountChatInFlight,
@@ -219,6 +233,13 @@ func handleManagement(raw []byte) ([]byte, error) {
 		return okEnvelope(mgmtJSONResponse(http.StatusOK, handleManualCheckin(req)))
 	case req.Method == http.MethodPost && path == base+"/checkin/config":
 		return okEnvelope(mgmtJSONResponse(http.StatusOK, handleCheckinConfig(req)))
+	case req.Method == http.MethodGet && path == base+"/tasks":
+		if status, msg := checkManagementAuth(req); status != 0 {
+			return okEnvelope(mgmtJSONResponse(status, map[string]any{"error": msg}))
+		}
+		return okEnvelope(handleCNGrowth(req))
+	case req.Method == http.MethodPost && path == base+"/tasks/run":
+		return okEnvelope(handleCNGrowth(req))
 	case req.Method == http.MethodGet && path == base+"/credits":
 		return okEnvelope(mgmtJSONResponse(http.StatusOK, handleCreditsQuery(req)))
 	case req.Method == http.MethodPost && path == base+"/import":
@@ -390,8 +411,11 @@ func mutatingManagementPath(path string) bool {
 	base := loadedManagementBasePath() + "/plugins/" + pluginRouteID
 	switch path {
 	case base + "/refresh",
+		base + "/accounts/manage",
+		base + "/accounts/login",
 		base + "/checkin",
 		base + "/checkin/config",
+		base + "/tasks/run",
 		base + "/import",
 		base + "/trial",
 		base + "/keepalive",

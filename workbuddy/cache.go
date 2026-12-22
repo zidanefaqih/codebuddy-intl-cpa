@@ -152,7 +152,7 @@ func cachedAccountDetails(authID string, sa *storedAuth, force bool) (plan strin
 		}
 	}
 	now := time.Now()
-	if cr != nil {
+	if cr != nil && (prev == nil || cr != prev.credits) {
 		// Stamp snapshot time for panel/API consumers (A-09 observability).
 		cr.FetchedAt = now.UTC().Format(time.RFC3339)
 	}

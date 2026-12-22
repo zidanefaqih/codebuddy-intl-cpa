@@ -222,13 +222,17 @@ func extractAccessToken(raw []byte) (string, bool) {
 	return "", false
 }
 
-// realmFromToken decodes the JWT iss claim to determine the account realm.
-// Global tokens have iss=...workbuddy.ai...; CN tokens have iss=...codebuddy.cn...
-// Returns true if the token is Global.
+// Read the issuer and enterprise membership from one token payload. These are
+// routing hints, not a substitute for authentication by the upstream.
 func isGlobalToken(accessToken string) bool {
+	global, _ := tokenScope(accessToken)
+	return global
+}
+
+func tokenScope(accessToken string) (global, enterprise bool) {
 	parts := strings.Split(accessToken, ".")
 	if len(parts) < 2 {
-		return false
+		return false, false
 	}
 	payload := parts[1]
 	// base64url padding
@@ -237,15 +241,22 @@ func isGlobalToken(accessToken string) bool {
 	}
 	raw, err := base64.URLEncoding.DecodeString(payload)
 	if err != nil {
-		return false
+		return false, false
 	}
 	var claims struct {
-		ISS string `json:"iss"`
+		ISS          string          `json:"iss"`
+		EnterpriseID json.RawMessage `json:"enterprise_id"`
 	}
 	if json.Unmarshal(raw, &claims) != nil {
-		return false
+		return false, false
 	}
-	return strings.Contains(strings.ToLower(claims.ISS), "workbuddy.ai") || strings.Contains(strings.ToLower(claims.ISS), "codebuddy.ai")
+	issuer := strings.ToLower(claims.ISS)
+	global = strings.Contains(issuer, "workbuddy.ai") || strings.Contains(issuer, "codebuddy.ai")
+	switch string(claims.EnterpriseID) {
+	case "", "null", `""`, "0":
+		return global, false
+	}
+	return global, true
 }
 
 // callModelsAPI GETs /console/enterprises/personal/models from the upstream.

@@ -101,6 +101,23 @@ CN accounts keep their own reward path: a daily check-in worth **100 credits/day
 `checkin_auto` is on, and the panel offers a per-row **Check in** button and a **Check all**
 bulk action. Check-ins are serialized per account so two browser tabs cannot double-submit.
 
+#### CN tasks & benefits
+
+Expand **CN tasks & benefits** to load growth data. Select one enabled personal CN account for task details or **All CN personal accounts** for a summary and confirmed bulk actions. Global, enterprise and disabled accounts are excluded.
+
+- **Accept tasks** takes unaccepted, non-automatic tasks. **Also claim completed tasks** is off by default, stored in this browser, and applies only when accepting tasks. You can also claim individual rewards or all completed tasks. Progress and credits come from the service; the plugin does not simulate chat or mini-program events.
+- **Cat travel** sends an idle Buddy or collects an arrived Buddy's reward. Complete and claim `first_buddy` if needed. **Claim streak rewards** redeems eligible 7-, 14- and 28-day tiers only.
+- Making up yesterday, drawing once and opening one Buddy box each require separate confirmation for one account. These spend one card, one draw or the energy for one box respectively. Refresh before retrying an uncertain operation.
+- **Listed benefit credits** sums the capacity of currently listed check-in, growth, activity and referral packs. It is neither the remaining balance nor lifetime earnings.
+
+#### Account controls
+
+Open **Manage account** in a table row or use the buttons on a card. Disable or enable individual accounts or a checked selection. Unlike a credit-based pause, manual disable excludes the account from scheduling, automatic rewards and lifecycle actions until explicitly enabled.
+
+**Test** sends one real short chat after confirmation and may use credits. **Sign in again** authorizes in the original region and updates only a matching identity. **Sync nickname** checks the profile UID. Select a per-account WB, VSC or CLI client profile, or leave the original regional default. Rate limits do not change the selection.
+
+**Export** and **Delete** use CPA's credential file manager. Exported JSON contains login tokens; keep it private and out of version control. Deletion requires the full filename and removes the local credential, not the upstream account.
+
 ### 3. In-plugin account failover
 
 CPA's built-in cooldown and retry only apply to in-host executors. A `c-shared` plugin

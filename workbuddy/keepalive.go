@@ -112,6 +112,9 @@ func refreshOneAuth(authIndex, authID string) (string, error) {
 	if err != nil {
 		return "error", fmt.Errorf("get auth: %w", err)
 	}
+	if sa.manualDisabled {
+		return "skipped", nil
+	}
 	if strings.TrimSpace(sa.Auth.RefreshToken) == "" {
 		return "skipped", fmt.Errorf("no refreshToken")
 	}

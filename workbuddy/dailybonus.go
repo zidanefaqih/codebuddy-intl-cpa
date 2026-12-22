@@ -403,6 +403,10 @@ func runDailyBonusOne(authIndex, authID string, row dailyBonusRow) dailyBonusRow
 	}
 	row.Nickname = sa.Account.Nickname
 	row.Region = accountRegion(sa)
+	if sa.manualDisabled {
+		row.Status, row.Detail = "skipped", "account manually disabled"
+		return row
+	}
 
 	// Global only: the CN reward path is the check-in flow, and CN growth lives
 	// on a different host (copilot.tencent.com) that this file does not target.
